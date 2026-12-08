@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scientific Calculator</title>
+<style>
+  :root {
+    --paper: #eef1f7;
+    --grid: rgba(60, 80, 140, 0.08);
+    --card: #ffffff;
+    --ink: #17233b;
+    --muted: #6b7690;
+    --line: #d9dfec;
+    --num: #f6f8fc;
+    --fn: #e6ebf6;
+    --op: #dfe4ff;
+    --calc: #ece4ff;
+    --accent: #4a3fc4;
+    --eq: #17233b;
+    --eq-text: #ffffff;
+    --error: #c0392b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0f1524;
+      --grid: rgba(140, 160, 230, 0.07);
+      --card: #182036;
+      --ink: #e8ecf8;
+      --muted: #94a0c0;
+      --line: #2a3452;
+      --num: #202a46;
+      --fn: #28345a;
+      --op: #2f3a78;
+      --calc: #3b3375;
+      --accent: #b9b1ff;
+      --eq: #8f86ff;
+      --eq-text: #0f1524;
+      --error: #ff8b7a;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 24px 24px;
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 20px 12px;
+  }
+
+  .wrap { width: 100%; max-width: 720px; }
+
+  .calc {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    padding: 16px;
+    box-shadow: 0 20px 50px rgba(23, 35, 59, 0.15);
+  }
+
+  /* ---------- display ---------- */
+  .screen {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 14px 12px;
+    margin-bottom: 14px;
+    background: var(--num);
+  }
+  .screen-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+  .title { font-size: 0.85rem; color: var(--muted); }
+  .mode {
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.8rem;
+    border-radius: 999px;
+    padding: 4px 12px;
+    cursor: pointer;
+  }
+  #expr {
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: "Cambria Math", "STIX Two Math", ui-monospace, Consolas, monospace;
+    font-size: 1.35rem;
+    padding: 6px 0;
+    text-align: right;
+  }
+  #expr::placeholder { color: var(--muted); opacity: 0.6; }
+  #result {
+    min-height: 3rem;
+    text-align: right;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 2.2rem;
+    font-weight: 600;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  #result.preview { color: var(--muted); font-weight: 400; }
+  #result.error { color: var(--error); font-size: 1.1rem; font-weight: 500; padding-top: 12px; white-space: normal; }
+  .hint { margin: 6px 0 0; font-size: 0.78rem; color: var(--muted); text-align: right; }
+
+  /* ---------- keys ---------- */
+  .pads { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .pads { grid-template-columns: 1fr; } }
+
+  .grid { display: grid; gap: 8px; }
+  .sci { grid-template-columns: repeat(5, 1fr); }
+  .main { grid-template-columns: repeat(4, 1fr); }
+  .calculus { margin-top: 8px; }
+
+  button.k {
+    border: 0;
+    border-radius: 12px;
+    padding: 13px 0;
+    font-size: 1.02rem;
+    color: var(--ink);
+    background: var(--num);
+    cursor: pointer;
+    font-family: inherit;
+    transition: transform 0.08s ease, filter 0.15s ease;
+  }
+  button.k:hover { filter: brightness(0.96); }
+  button.k:active { transform: scale(0.95); }
+  button.k:focus-visible, .mode:focus-visible, .chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .k.fn { background: var(--fn); font-size: 0.92rem; }
+  .k.op { background: var(--op); color: var(--accent); font-weight: 600; font-size: 1.15rem; }
+  .k.calc { background: var(--calc); color: var(--accent); font-weight: 600; font-size: 1.1rem; }
+  .k.eq { background: var(--eq); color: var(--eq-text); font-size: 1.3rem; font-weight: 700; grid-column: 1 / -1; }
+  .k.num { font-size: 1.15rem; }
+
+  /* ---------- examples + history ---------- */
+  .extras { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 16px; }
+  @media (max-width: 640px) { .extras { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .panel h2 { margin: 0 0 8px; font-size: 0.95rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    border: 1px solid var(--line);
+    background: var(--num);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    font-family: "Cambria Math", "STIX Two Math", ui-monospace, monospace;
+  }
+  #history { list-style: none; margin: 0; padding: 0; max-height: 170px; overflow-y: auto; }
+  #history li { margin-bottom: 4px; }
+  #history button {
+    width: 100%;
+    text-align: right;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    padding: 4px 2px;
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.85rem;
+    border-radius: 6px;
+  }
+  #history button:hover { background: var(--num); }
+  #history .r { color: var(--accent); font-weight: 600; }
+  .empty { color: var(--muted); font-size: 0.85rem; margin: 0; }
+  .syntax { margin: 12px 4px 0; font-size: 0.8rem; color: var(--muted); line-height: 1.55; }
+  .syntax code { font-family: "Cambria Math", "STIX Two Math", ui-monospace, monospace; color: var(--ink); }
+
+  @media (prefers-reduced-motion: reduce) { button.k { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <main class="calc" aria-label="Scientific calculator">
+    <section class="screen">
+      <div class="screen-top">
+        <span class="title">Scientific calculator</span>
+        <button class="mode" id="modeBtn" data-act="mode" title="Switch between degrees and radians">DEG</button>
+      </div>
+      <input id="expr" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+             placeholder="Type or tap, e.g. ∫(x^2, 0, 1)" aria-label="Expression" />
+      <div id="result" aria-live="polite">0</div>
+      <p class="hint" id="hint">Calculus uses radians; ordinary trig follows DEG/RAD mode.</p>
+    </section>
+
+    <div class="pads">
+      <div>
+        <div class="grid sci" id="sci"></div>
+        <div class="grid sci calculus" id="calculus"></div>
+      </div>
+      <div class="grid main" id="main"></div>
+    </div>
+  </main>
+
+  <div class="extras">
+    <section class="panel">
+      <h2>Try an example</h2>
+      <div class="chips" id="examples"></div>
+    </section>
+    <section class="panel">
+      <h2>History</h2>
+      <ul id="history"></ul>
+      <p class="empty" id="emptyMsg">Your calculations will appear here.</p>
+    </section>
+  </div>
+
+  <p class="syntax">
+    <code>∫(f(x), a, b)</code> definite integral (adaptive Simpson's rule) ·
+    <code>d(f(x), x₀)</code> derivative at a point ·
+    <code>Σ(f(k), a, b)</code> sum ·
+    <code>nCr(n, r)</code> <code>nPr(n, r)</code> · <code>log(x, base)</code> · <code>Ans</code> last result ·
+    Enter = calculate, Esc = clear.
+  </p>
+</div>
+
+<script>
+// =====================================================================
+//  ENGINE START  -  plain JavaScript, no libraries, no eval(), no API.
+//  It reads your text, turns it into a tree, then calculates the tree.
+// =====================================================================
+
+const FUNCS = new Set([
+  'sin','cos','tan','asin','acos','atan','sinh','cosh','tanh',
+  'ln','log','sqrt','cbrt','abs','exp','ncr','npr','int','d','sum'
+]);
+const CONSTS = new Set(['pi','e','ans','x','n','k','i']);
+
+// ---- 1. Tokenizer: split text into numbers, names and symbols ----
+function tokenize(src) {
+  src = src.replace(/=+\s*$/, '')
+           .replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-')
+           .replace(/π/g, ' pi ').replace(/√/g, ' sqrt ').replace(/∛/g, ' cbrt ')
+           .replace(/∫/g, ' int ').replace(/Σ/g, ' sum ');
+  const tokens = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    const rest = src.slice(i);
+    let m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest);
+    if (m) { tokens.push({ k: 'num', v: parseFloat(m[0]) }); i += m[0].length; continue; }
+    m = /^[A-Za-z_]+/.exec(rest);
+    if (m) { tokens.push({ k: 'id', v: m[0].toLowerCase() }); i += m[0].length; continue; }
+    if ('+-*/^(),!%'.includes(c)) { tokens.push({ k: 'op', v: c }); i++; continue; }
+    throw new Error('Unexpected symbol "' + c + '"');
+  }
+  return tokens;
+}
+
+// ---- 2. Parser: build a tree that respects maths rules ----
+function parse(tokens) {
+  let p = 0;
+  const peek = () => tokens[p];
+  const isOp = (v) => peek() && peek().k === 'op' && peek().v === v;
+  const startsPrimary = () => {
+    const t = peek();
+    return t && (t.k === 'num' || t.k === 'id' || (t.k === 'op' && t.v === '('));
+  };
+
+  function expr() {
+    let n = term();
+    while (isOp('+') || isOp('-')) {
+      const op = tokens[p++].v;
+      n = { t: 'bin', op, a: n, b: term() };
+    }
+    return n;
+  }
+  function term() {
+    let n = unary();
+    for (;;) {
+      if (isOp('*') || isOp('/')) {
+        const op = tokens[p++].v;
+        n = { t: 'bin', op, a: n, b: unary() };
+      } else if (startsPrimary()) {            // implicit multiplication: 2π, 3(4+1)
+        n = { t: 'bin', op: '*', a: n, b: unary() };
+      } else break;
+    }
+    return n;
+  }
+  function unary() {
+    if (isOp('-')) { p++; return { t: 'neg', a: unary() }; }
+    if (isOp('+')) { p++; return unary(); }
+    return power();
+  }
+  function power() {
+    const base = postfix();
+    if (isOp('^')) { p++; return { t: 'bin', op: '^', a: base, b: unary() }; }
+    return base;
+  }
+  function postfix() {
+    let n = primary();
+    while (isOp('!') || isOp('%')) n = { t: tokens[p++].v === '!' ? 'fact' : 'pct', a: n };
+    return n;
+  }
+  function close() {
+    if (isOp(')')) p++;
+    else throw new Error('Missing closing ")"');
+  }
+  function primary() {
+    const t = tokens[p++];
+    if (!t) throw new Error('Incomplete expression');
+    if (t.k === 'num') return { t: 'num', v: t.v };
+    if (t.k === 'op' && t.v === '(') { const n = expr(); close(); return n; }
+    if (t.k === 'id') {
+      if (FUNCS.has(t.v)) {
+        if (isOp('(')) {
+          p++;
+          const args = [];
+          if (peek() && !isOp(')')) {
+            args.push(expr());
+            while (isOp(',')) { p++; args.push(expr()); }
+          }
+          close();
+          return { t: 'call', n: t.v, args };
+        }
+        return { t: 'call', n: t.v, args: [unary()] };   // e.g. √9 or sin 30
+      }
+      if (CONSTS.has(t.v)) return { t: 'var', n: t.v };
+      throw new Error('Unknown name "' + t.v + '"');
+    }
+    throw new Error('Unexpected "' + t.v + '"');
+  }
+
+  const tree = expr();
+  if (p < tokens.length) throw new Error('Unexpected "' + tokens[p].v + '"');
+  return tree;
+}
+
+// ---- 3. Helper maths ----
+function gamma(z) {                       // Lanczos approximation (for non-integer factorials)
+  if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gamma(1 - z));
+  z -= 1;
+  const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028,
+    771.32342877765313, -176.61502916214059, 12.507343278686905,
+    -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  let x = c[0];
+  for (let i = 1; i < g + 2; i++) x += c[i] / (z + i);
+  const t = z + g + 0.5;
+  return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * x;
+}
+function fact(n) {
+  if (Number.isInteger(n)) {
+    if (n < 0) throw new Error('Factorial needs a number ≥ 0');
+    if (n > 170) throw new Error('Number too large');
+    let r = 1;
+    for (let i = 2; i <= n; i++) r *= i;
+    return r;
+  }
+  if (n < 0) throw new Error('Factorial needs a number ≥ 0');
+  return gamma(n + 1);
+}
+function ncr(n, r) {
+  if (!Number.isInteger(n) || !Number.isInteger(r) || r < 0 || r > n) throw new Error('nCr needs whole numbers with 0 ≤ r ≤ n');
+  r = Math.min(r, n - r);
+  let out = 1;
+  for (let i = 1; i <= r; i++) out = out * (n - r + i) / i;
+  return Math.round(out);
+}
+function npr(n, r) {
+  if (!Number.isInteger(n) || !Number.isInteger(r) || r < 0 || r > n) throw new Error('nPr needs whole numbers with 0 ≤ r ≤ n');
+  let out = 1;
+  for (let i = 0; i < r; i++) out *= (n - i);
+  return out;
+}
+const tidy = (v) => (Math.abs(v) < 1e-14 ? 0 : v);          // sin(π) → 0 instead of 1.2e-16
+const sig = (v, d) => parseFloat(v.toPrecision(d));
+
+// ---- 4. Numerical integration: adaptive Simpson's rule ----
+function integrate(f, a, b) {
+  if (a === b) return 0;
+  let sign = 1;
+  if (a > b) { [a, b] = [b, a]; sign = -1; }
+  const span = b - a;
+  const val = (x) => { try { const v = f(x); return isFinite(v) ? v : NaN; } catch (e) { return NaN; } };
+  const safe = (x) => {
+    const v = val(x);
+    if (Number.isNaN(v)) throw new Error('Function is not defined on this interval');
+    return v;
+  };
+  // if the function blows up exactly at an end (like 1/√x at 0) step in a tiny bit
+  let lo = a, hi = b, flo = val(a), fhi = val(b);
+  if (Number.isNaN(flo)) { lo = a + span * 1e-10; flo = safe(lo); }
+  if (Number.isNaN(fhi)) { hi = b - span * 1e-10; fhi = safe(hi); }
+
+  const simpson = (x0, f0, x1, f1) => {
+    const m = (x0 + x1) / 2, fm = safe(m);
+    return { m, fm, s: (x1 - x0) / 6 * (f0 + 4 * fm + f1) };
+  };
+  const rec = (x0, f0, x1, f1, whole, eps, depth) => {
+    const L = simpson(x0, f0, whole.m, whole.fm);
+    const R = simpson(whole.m, whole.fm, x1, f1);
+    const diff = L.s + R.s - whole.s;
+    if (depth <= 0 || Math.abs(diff) <= 15 * eps) return L.s + R.s + diff / 15;
+    return rec(x0, f0, whole.m, whole.fm, L, eps / 2, depth - 1) +
+           rec(whole.m, whole.fm, x1, f1, R, eps / 2, depth - 1);
+  };
+
+  const PIECES = 32;                       // split first so we never miss a wiggle
+  const step = (hi - lo) / PIECES;
+  let total = 0;
+  let xa = lo, fa = flo;
+  for (let i = 1; i <= PIECES; i++) {
+    const xb = i === PIECES ? hi : lo + step * i;
+    const fb = i === PIECES ? fhi : safe(xb);
+    total += rec(xa, fa, xb, fb, simpson(xa, fa, xb, fb), 1e-11, 12);
+    xa = xb; fa = fb;
+  }
+  return sign * total;
+}
+
+function derivative(f, x0) {                // five-point central difference
+  const h = 1e-3 * Math.max(1, Math.abs(x0));
+  return (-f(x0 + 2 * h) + 8 * f(x0 + h) - 8 * f(x0 - h) + f(x0 - 2 * h)) / (12 * h);
+}
+
+// ---- 5. Evaluate the tree ----
+function ev(n, env) {
+  switch (n.t) {
+    case 'num': return n.v;
+    case 'var':
+      if (n.n === 'pi') return Math.PI;
+      if (n.n === 'e') return Math.E;
+      if (n.n === 'ans') return env.ans;
+      if (env.x === undefined) throw new Error('"' + n.n + '" only works inside ∫( ), d( ) or Σ( )');
+      return env.x;
+    case 'neg': return -ev(n.a, env);
+    case 'fact': return fact(ev(n.a, env));
+    case 'pct': return ev(n.a, env) / 100;
+    case 'bin': {
+      const a = ev(n.a, env), b = ev(n.b, env);
+      if (n.op === '+') return a + b;
+      if (n.op === '-') return a - b;
+      if (n.op === '*') return a * b;
+      if (n.op === '/') { if (b === 0) throw new Error('Cannot divide by zero'); return a / b; }
+      return Math.pow(a, b);
+    }
+    case 'call': return callFn(n, env);
+  }
+  throw new Error('Math error');
+}
+
+function callFn(n, env) {
+  const nm = n.n, A = n.args;
+  const need = (k) => { if (A.length !== k) throw new Error(nm + '( ) needs ' + k + ' value' + (k > 1 ? 's' : '')); };
+  // Calculus uses the mathematical convention: angles are in radians,
+  // regardless of the calculator's DEG/RAD mode for ordinary trig functions.
+  const withX = (t) => ev(A[0], Object.assign({}, env, { x: t, deg: false }));
+
+  if (nm === 'int') {
+    need(3);
+    return sig(integrate(withX, ev(A[1], env), ev(A[2], env)), 10);
+  }
+  if (nm === 'd') {
+    need(2);
+    return sig(derivative(withX, ev(A[1], env)), 8);
+  }
+  if (nm === 'sum') {
+    need(3);
+    const a = Math.round(ev(A[1], env)), b = Math.round(ev(A[2], env));
+    if (b - a > 1e6) throw new Error('Too many terms in the sum');
+    let s = 0;
+    for (let k = a; k <= b; k++) s += withX(k);
+    return s;
+  }
+
+  const v = A.map((a) => ev(a, env));
+  const x = v[0];
+  const toR = (t) => (env.deg ? t * Math.PI / 180 : t);
+  const fromR = (t) => (env.deg ? t * 180 / Math.PI : t);
+  const dom = (ok, msg) => { if (!ok) throw new Error(msg); };
+
+  switch (nm) {
+    case 'sin': need(1); return tidy(Math.sin(toR(x)));
+    case 'cos': need(1); return tidy(Math.cos(toR(x)));
+    case 'tan': need(1); dom(Math.abs(Math.cos(toR(x))) > 1e-12, 'tan is undefined here'); return tidy(Math.tan(toR(x)));
+    case 'asin': need(1); dom(Math.abs(x) <= 1, 'sin⁻¹ needs a value from −1 to 1'); return fromR(Math.asin(x));
+    case 'acos': need(1); dom(Math.abs(x) <= 1, 'cos⁻¹ needs a value from −1 to 1'); return fromR(Math.acos(x));
+    case 'atan': need(1); return fromR(Math.atan(x));
+    case 'sinh': need(1); return Math.sinh(x);
+    case 'cosh': need(1); return Math.cosh(x);
+    case 'tanh': need(1); return Math.tanh(x);
+    case 'ln': need(1); dom(x > 0, 'ln needs a number greater than 0'); return Math.log(x);
+    case 'log':
+      dom(A.length === 1 || A.length === 2, 'log( ) needs 1 or 2 values');
+      dom(x > 0, 'log needs a number greater than 0');
+      if (A.length === 2) { dom(v[1] > 0 && v[1] !== 1, 'Invalid log base'); return Math.log(x) / Math.log(v[1]); }
+      return Math.log10(x);
+    case 'sqrt': need(1); dom(x >= 0, 'Square root of a negative number is not real'); return Math.sqrt(x);
+    case 'cbrt': need(1); return Math.cbrt(x);
+    case 'abs': need(1); return Math.abs(x);
+    case 'exp': need(1); return Math.exp(x);
+    case 'ncr': need(2); return ncr(v[0], v[1]);
+    case 'npr': need(2); return npr(v[0], v[1]);
+  }
+  throw new Error('Unknown function ' + nm);
+}
+
+function calculate(text, opts) {
+  const tokens = tokenize(text);
+  if (!tokens.length) throw new Error('Type an expression first');
+  const r = ev(parse(tokens), { deg: opts.deg, ans: opts.ans });
+  if (typeof r !== 'number' || !isFinite(r)) throw new Error('Math error');
+  return r;
+}
+
+function formatNumber(v) {
+  if (v === 0) return '0';
+  const s = String(parseFloat(v.toPrecision(12)));
+  return s.replace(/e\+?(-?\d+)/, '×10^$1');
+}
+// ===================== ENGINE END =====================
+
+
+// =====================================================================
+//  USER INTERFACE
+// =====================================================================
+if (typeof document !== 'undefined') {
+  const $ = (id) => document.getElementById(id);
+  const input = $('expr'), out = $('result'), hint = $('hint'), modeBtn = $('modeBtn');
+  const histEl = $('history'), emptyMsg = $('emptyMsg');
+  const canHover = window.matchMedia('(hover: hover)').matches;
+  const HINT = hint.textContent;
+
+  let deg = true, ans = 0, fresh = false;
+  const history = [];
+
+  // [label, text to insert, style, how many characters to move the cursor back]
+  const SCI = [
+    ['sin', 'sin(', 'fn'], ['cos', 'cos(', 'fn'], ['tan', 'tan(', 'fn'], ['π', 'π', 'fn'], ['e', 'e', 'fn'],
+    ['sin⁻¹', 'asin(', 'fn'], ['cos⁻¹', 'acos(', 'fn'], ['tan⁻¹', 'atan(', 'fn'], ['ln', 'ln(', 'fn'], ['log', 'log(', 'fn'],
+    ['sinh', 'sinh(', 'fn'], ['cosh', 'cosh(', 'fn'], ['tanh', 'tanh(', 'fn'], ['eˣ', 'exp(', 'fn'], ['Ans', 'Ans', 'fn'],
+    ['x²', '^2', 'fn'], ['xʸ', '^', 'fn'], ['√', '√(', 'fn'], ['∛', '∛(', 'fn'], ['x⁻¹', '^(-1)', 'fn'],
+    ['n!', '!', 'fn'], ['|x|', 'abs(', 'fn'], ['nCr', 'nCr(', 'fn'], ['nPr', 'nPr(', 'fn'], [',', ', ', 'fn']
+  ];
+  const CALC = [
+    ['∫', '∫(, 0, 1)', 'calc', 7, 'Definite integral'],
+    ['d/dx', 'd(, 1)', 'calc', 4, 'Derivative at a point'],
+    ['Σ', 'Σ(, 1, 10)', 'calc', 8, 'Summation'],
+    ['x', 'x', 'calc', 0, 'Variable x'],
+    ['(', '(', 'calc', 0, 'Open bracket']
+  ];
+  const MAIN = [
+    ['AC', null, 'fn', 0, 'Clear', 'clear'], ['⌫', null, 'fn', 0, 'Backspace', 'back'], ['(', '(', 'fn'], [')', ')', 'fn'],
+    ['7', '7', 'num'], ['8', '8', 'num'], ['9', '9', 'num'], ['÷', '÷', 'op'],
+    ['4', '4', 'num'], ['5', '5', 'num'], ['6', '6', 'num'], ['×', '×', 'op'],
+    ['1', '1', 'num'], ['2', '2', 'num'], ['3', '3', 'num'], ['−', '−', 'op'],
+    ['0', '0', 'num'], ['.', '.', 'num'], ['%', '%', 'fn'], ['+', '+', 'op'],
+    ['=', null, 'eq', 0, 'Calculate', 'eq']
+  ];
+  const EXAMPLES = ['∫(x^2, 0, 1)', '∫(sin(x), 0, π)', '∫(e^(-x^2), -5, 5)', '∫(1/x, 1, e)',
+                    'd(x^3, 2)', 'Σ(k^2, 1, 10)', 'sin(30)', 'nCr(10, 3)', '25!/(20!*5!)', '2π*5'];
+
+  function build(el, list) {
+    list.forEach(([label, ins, cls, back, aria, act]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'k ' + cls;
+      b.textContent = label;
+      if (aria) b.setAttribute('aria-label', aria);
+      if (act) b.dataset.act = act; else b.dataset.ins = ins;
+      b.dataset.back = back || 0;
+      el.appendChild(b);
+    });
+  }
+  build($('sci'), SCI);
+  build($('calculus'), CALC);
+  build($('main'), MAIN);
+
+  EXAMPLES.forEach((ex) => {
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'chip';
+    c.textContent = ex;
+    c.addEventListener('click', () => { input.value = ex; run(); });
+    $('examples').appendChild(c);
+  });
+
+  function insert(text, back) {
+    if (fresh) {                         // after "=": operators continue from the answer
+      input.value = /^[+−×÷^!%]/.test(text) ? 'Ans' : '';
+      fresh = false;
+    }
+    const s = input.selectionStart == null ? input.value.length : input.selectionStart;
+    const e = input.selectionEnd == null ? s : input.selectionEnd;
+    input.value = input.value.slice(0, s) + text + input.value.slice(e);
+    const pos = s + text.length - back;
+    input.setSelectionRange(pos, pos);
+    if (canHover) input.focus();
+    preview();
+  }
+
+  function backspace() {
+    fresh = false;
+    const s = input.selectionStart, e = input.selectionEnd;
+    if (s !== e) { input.value = input.value.slice(0, s) + input.value.slice(e); input.setSelectionRange(s, s); }
+    else if (s > 0) {
+      const before = input.value.slice(0, s);
+      const m = /(?:[A-Za-z]+|[√∛∫Σ])\($/.exec(before);   // remove "sin(" in one go
+      const cut = m ? m[0].length : 1;
+      input.value = before.slice(0, s - cut) + input.value.slice(s);
+      input.setSelectionRange(s - cut, s - cut);
+    }
+    if (canHover) input.focus();
+    preview();
+  }
+
+  function clearAll() {
+    input.value = '';
+    out.className = '';
+    out.textContent = '0';
+    hint.textContent = HINT;
+    fresh = false;
+    if (canHover) input.focus();
+  }
+
+  function preview() {                   // faint live answer while typing
+    hint.textContent = HINT;
+    if (!input.value.trim()) { out.className = ''; out.textContent = '0'; return; }
+    try {
+      out.className = 'preview';
+      out.textContent = formatNumber(calculate(input.value, { deg, ans }));
+    } catch (err) {
+      out.textContent = '';
+    }
+  }
+
+  function run() {
+    try {
+      const r = calculate(input.value, { deg, ans });
+      out.className = '';
+      out.textContent = formatNumber(r);
+      ans = r;
+      fresh = true;
+      hint.textContent = /[∫]|int|d\(|Σ|sum/i.test(input.value) ? 'Calculus results are numerical approximations.' : HINT;
+      addHistory(input.value, formatNumber(r));
+    } catch (err) {
+      out.className = 'error';
+      out.textContent = err.message;
+    }
+  }
+
+  function addHistory(expr, res) {
+    history.unshift({ expr, res });
+    if (history.length > 20) history.pop();
+    histEl.innerHTML = '';
+    history.forEach((h) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.innerHTML = '';
+      b.append(h.expr + ' = ');
+      const sp = document.createElement('span');
+      sp.className = 'r';
+      sp.textContent = h.res;
+      b.appendChild(sp);
+      b.addEventListener('click', () => { input.value = h.expr; fresh = false; preview(); if (canHover) input.focus(); });
+      li.appendChild(b);
+      histEl.appendChild(li);
+    });
+    emptyMsg.style.display = 'none';
+  }
+
+  document.querySelector('.calc').addEventListener('mousedown', (e) => {
+    if (e.target.closest('button') && canHover) e.preventDefault();   // keep the cursor in the box
+  });
+  document.querySelector('.calc').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'clear') return clearAll();
+    if (act === 'back') return backspace();
+    if (act === 'eq') return run();
+    if (act === 'mode') {
+      deg = !deg;
+      modeBtn.textContent = deg ? 'DEG' : 'RAD';
+      return preview();
+    }
+    if (b.dataset.ins !== undefined) insert(b.dataset.ins, Number(b.dataset.back));
+  });
+
+  input.addEventListener('input', () => { fresh = false; preview(); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); run(); }
+    else if (e.key === 'Escape') clearAll();
+    else if (e.key === '*') { e.preventDefault(); insert('×', 0); }
+    else if (e.key === '/') { e.preventDefault(); insert('÷', 0); }
+  });
+
+  if (canHover) input.focus();
+}
+</script>
+</body>
+</html>
